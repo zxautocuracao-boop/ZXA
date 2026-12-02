@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZX Auto Import Curaçao</title>
+<style>
+:root{--bg:#070707;--panel:#111;--red:#d71920;--red2:#ff3138;--text:#fff;--muted:#aaa;--line:#292929}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+header{padding:22px 5%;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:20px;position:sticky;top:0;background:#070707ee;backdrop-filter:blur(8px);z-index:5}
+.logo{font-size:27px;font-weight:900;letter-spacing:1px}.logo span{color:var(--red)}
+nav a{color:#fff;text-decoration:none;margin-left:18px;font-weight:700}
+.hero{padding:55px 5% 35px;background:linear-gradient(120deg,#080808 0%,#18080a 100%)}
+.hero h1{font-size:42px;margin:0 0 10px}.hero p{color:var(--muted);max-width:700px}
+.controls{padding:20px 5%;display:grid;grid-template-columns:2fr repeat(5,1fr);gap:10px;border-bottom:1px solid var(--line)}
+input,select{background:#151515;color:#fff;border:1px solid #333;border-radius:7px;padding:12px}
+.status{padding:15px 5%;color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.grid{padding:10px 5% 50px;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.card{background:#111;border:1px solid #262626;border-radius:10px;overflow:hidden}.photo{height:210px;background:#171717;position:relative}.photo img{width:100%;height:100%;object-fit:cover}
+.badge{position:absolute;top:10px;left:10px;background:#111d;padding:6px 9px;border-radius:5px;font-size:12px;font-weight:800}.available{background:#168a45}.reserved{background:#c98b00}.sold{background:#b21d24}
+.body{padding:15px}.title{font-weight:900;font-size:18px;margin-bottom:8px}.spec{color:#aaa;font-size:13px;line-height:1.7}.price{font-size:23px;font-weight:900;margin-top:12px}.price small{font-size:11px;color:#888}.btn{display:block;background:var(--red);color:#fff;text-decoration:none;text-align:center;padding:11px;margin-top:12px;border-radius:6px;font-weight:900}.btn:hover{background:var(--red2)}
+.admin{padding:10px 5% 50px}.admin table{width:100%;border-collapse:collapse}.admin th,.admin td{padding:8px;border-bottom:1px solid #292929;text-align:left;font-size:12px}
+@media(max-width:900px){.controls{grid-template-columns:1fr 1fr}.hero h1{font-size:32px}}
+</style>
+</head>
+<body>
+<header><div class="logo">ZX <span>AUTO IMPORT</span></div><nav><a href="#inventory">Inventory</a><a href="https://wa.me/59996764225" target="_blank">WhatsApp</a></nav></header>
+<section class="hero"><h1>Japanese Cars. Curaçao Pricing.</h1><p>Browse live Japanese inventory and request your import quote directly through WhatsApp.</p></section>
+<section class="controls">
+<input id="q" placeholder="Search make, model, reference, chassis...">
+<select id="year"><option value="">All years</option></select>
+<select id="status"><option value="">All status</option><option>Available</option><option>Reserved</option><option>Sold</option></select>
+<select id="make"><option value="">All makes</option></select>
+<select id="type"><option value="">All types</option></select>
+<button onclick="loadInventory()" style="background:#d71920;color:white;border:0;border-radius:7px;font-weight:900">Refresh</button>
+</section>
+<div class="status"><div id="count">Loading inventory...</div><div id="sync"></div></div>
+<main id="inventory" class="grid"></main>
+<script>
+const PRICE_MULTIPLIER=1.82*1.36, ADD=1250;
+let all=[];
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'XCG',maximumFractionDigits:0}).format(n||0);
+function populate(){
+ const years=[...new Set(all.map(x=>x.year).filter(Boolean))].sort((a,b)=>b-a);
+ const makes=[...new Set(all.map(x=>x.make||((x.title||'').split(' ')[1])).filter(Boolean))].sort();
+ const types=[...new Set(all.map(x=>x.type).filter(Boolean))].sort();
+ year.innerHTML='<option value="">All years</option>'+years.map(x=>`<option>${x}</option>`).join('');
+ make.innerHTML='<option value="">All makes</option>'+makes.map(x=>`<option>${x}</option>`).join('');
+ type.innerHTML='<option value="">All types</option>'+types.map(x=>`<option>${x}</option>`).join('');
+}
+function render(){
+ let a=all.filter(x=>{
+   const qv=q.value.toLowerCase(), hay=JSON.stringify(x).toLowerCase();
+   return (!qv||hay.includes(qv))&&(!year.value||x.year==year.value)&&(!make.value||String(x.make||((x.title||'').split(' ')[1]))==make.value)&&(!type.value||String(x.type||'')==type.value)&&(!status.value||x.status==status.value)
+ });
+ count.textContent=`${a.length.toLocaleString()} vehicles shown • ${all.length.toLocaleString()} synchronized`;
+ inventory.innerHTML=a.map(x=>{
+   const img=(x.images||[])[0];
+   const p=(Number(x.sourceCif||x.sourcePrice||0)*PRICE_MULTIPLIER)+ADD;
+   const s=(x.status||'Available').toLowerCase();
+   const wa=`https://wa.me/59996764225?text=${encodeURIComponent('Request Quote - '+(x.title||'Vehicle')+' | Ref: '+(x.reference||x.key))}`;
+   return `<article class="card">
+     <div class="photo">${img?`<img loading="lazy" src="/api/image?url=${encodeURIComponent(img)}" onerror="this.parentElement.innerHTML='<div style="padding:70px;text-align:center;color:#777">Image unavailable</div>'">`:''}<span class="badge ${s}">${x.status||'Available'}</span></div>
+     <div class="body"><div class="title">${esc(x.title||'Vehicle')}</div>
+     <div class="spec">${x.year||''} ${x.mileage?'• '+x.mileage+' km':''}<br>Chassis: ${esc(x.chassis||'N/A')}<br>Reference: ${esc(x.reference||x.key||'N/A')}<br>Photos: ${x.imageCount||0}</div>
+     <div class="price">${money(p)} <small>estimated customer price</small></div>
+     <a class="btn" href="${wa}" target="_blank">REQUEST QUOTE ON WHATSAPP</a></div></article>`;
+ }).join('');
+}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+async function loadInventory(){
+ const r=await fetch('/api/inventory'); const j=await r.json(); all=j.items||[]; populate(); render();
+ sync.textContent=j.meta?.lastSync?`Last sync: ${new Date(j.meta.lastSync).toLocaleString()} • ${j.meta.discovered||0} discovered • ${j.meta.fiveImageVehicles||0} with 5+ photos`:'No sync yet';
+}
+[q,year,status,make,type].forEach(e=>e.addEventListener('input',render));
+loadInventory();
+</script>
+</body>
+</html>
